@@ -1,0 +1,137 @@
+// Prisma schema for Health Transcriber
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Doctor {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  doctorId      String   @unique @map("doctor_id")
+  fullName      String   @map("full_name")
+  hashedPassword String   @map("hashed_password")
+  specialization String?
+  phone         String?
+  bio           String?
+  isActive      Boolean  @default(true) @map("is_active")
+  isVerified    Boolean  @default(false) @map("is_verified")
+  lastLogin     DateTime? @map("last_login")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  appointments  Appointment[]
+  prescriptions Prescription[]
+
+  @@map("doctors")
+}
+
+model Patient {
+  id                   Int       @id @default(autoincrement())
+  patientId            String    @unique @map("patient_id")
+  fullName             String    @map("full_name")
+  phone                String?
+  email                String?
+  dateOfBirth          DateTime? @map("date_of_birth") @db.Date
+  gender               String?
+  bloodGroup           String?   @map("blood_group")
+  address              String?
+  city                 String?
+  emergencyContact     String?   @map("emergency_contact")
+  emergencyContactName String?   @map("emergency_contact_name")
+  medicalHistory       String?   @map("medical_history")
+  allergies            String?
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  appointments  Appointment[]
+  prescriptions Prescription[]
+
+  @@map("patients")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+
+  @@map("appointment_status")
+}
+
+model Appointment {
+  id                Int               @id @default(autoincrement())
+  appointmentId     String            @unique @map("appointment_id")
+  doctorId          Int               @map("doctor_id")
+  patientId         Int               @map("patient_id")
+  scheduledAt       DateTime          @map("scheduled_at")
+  completedAt       DateTime?         @map("completed_at")
+  status            AppointmentStatus @default(SCHEDULED)
+  appointmentType   String            @default("consultation") @map("appointment_type")
+  chiefComplaint    String?           @map("chief_complaint")
+  symptoms          String?
+  notes             String?
+  durationMinutes   Float?            @map("duration_minutes")
+  transcriptionId   Int?              @unique @map("transcription_id")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  doctor        Doctor         @relation(fields: [doctorId], references: [id])
+  patient       Patient        @relation(fields: [patientId], references: [id])
+  transcription Transcription? @relation(fields: [transcriptionId], references: [id])
+  prescription  Prescription?
+
+  @@index([doctorId])
+  @@index([patientId])
+  @@index([scheduledAt])
+  @@map("appointments")
+}
+
+model Transcription {
+  id               Int      @id @default(autoincrement())
+  transcriptionId  String   @unique @map("transcription_id")
+  audioFileUrl     String?  @map("audio_file_url")
+  fullTranscript   String   @map("full_transcript")
+  language         String   @default("en")
+  confidence       Float    @default(0.0)
+  durationSeconds  Float?   @map("duration_seconds")
+  speakerData      Json?    @map("speaker_data")
+  utterances       Json?
+  processingTime   Float?   @map("processing_time")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  appointment Appointment?
+
+  @@map("transcriptions")
+}
+
+model Prescription {
+  id                Int      @id @default(autoincrement())
+  prescriptionId    String   @unique @map("prescription_id")
+  appointmentId     Int      @unique @map("appointment_id")
+  doctorId          Int      @map("doctor_id")
+  patientId         Int      @map("patient_id")
+  diagnosis         String
+  medications       Json
+  tests             Json?
+  instructions      String?
+  followUpDate      DateTime? @map("follow_up_date") @db.Date
+  notes             String?
+  generatedBy       String   @default("manual") @map("generated_by")
+  pdfUrl            String?  @map("pdf_url")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  doctor      Doctor      @relation(fields: [doctorId], references: [id])
+  patient     Patient     @relation(fields: [patientId], references: [id])
+
+  @@index([doctorId])
+  @@index([patientId])
+  @@map("prescriptions")
+}
